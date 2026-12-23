@@ -105,9 +105,7 @@
   .historia { position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: hidden; color: #0e0e0e; font-family: Barlow, Figtree, sans-serif; background: radial-gradient(70% 45% at 100% 0, #d8ddd8, transparent 70%), radial-gradient(70% 45% at 0 100%, #d3d8e0, transparent 70%), #f0f0ec; }
   /* Caritas flotando detrás de las tarjetas. */
   .historia .flotan { position: fixed; inset: 0; max-width: none; margin: 0; padding: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-  .historia .flotan img { position: absolute; height: auto; opacity: .24; animation: flota 9s ease-in-out infinite alternate; }
-  @keyframes flota { from { transform: translate(0, 0) rotate(-10deg); } to { transform: translate(var(--x), var(--y)) rotate(12deg); } }
-  @media (prefers-reduced-motion: reduce) { .historia .flotan img { animation: none; } }
+  .historia .flotan img { position: absolute; left: 0; top: 0; height: auto; opacity: .24; }
   .historia > div { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; padding: 16px 20px 32px; }
   .historia .cond, .historia h1, .historia h2, .historia .red strong, .historia .seguir, .historia .cierre { font-family: 'Barlow Condensed', Anton, sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; }
   .historia .volver { display: grid; place-items: center; width: 44px; padding: 0; border: 0; border-radius: 999px; background: #0e0e0e; color: #fff; }
@@ -541,13 +539,57 @@ const REDES = [
   ['WhatsApp', 'Nuestro canal', CANAL_WHATSAPP]].filter(r => r[2]);
 $('redes').append(perrito(), el('span', { textContent: 'Mis redes' }));
 $('redes').onclick = () => { location.hash = 'redes'; };
-// Las seis caritas del perrito, tres veces cada una, con su propio ritmo.
+// Las seis caritas del perrito, tres veces cada una: flotan despacio y rebotan entre sí, como canicas.
 function caritas() {
-  return el('div', { className: 'flotan', ariaHidden: 'true' }, ...Array.from({ length: 18 }, (_, i) => {
-    const c = el('img', { src: D.perritos[i % 6], alt: '' }), px = 64 + (i * 29) % 64;
-    c.style.cssText = `left:${(i * 37.3) % 92 - 4}%;top:${(i * 61.8) % 94 - 2}%;width:${px}px;animation-duration:${8 + i % 6}s;animation-delay:-${(i * 1.7) % 14}s;--x:${(i % 2 ? -1 : 1) * (30 + (i * 13) % 40)}px;--y:${(i % 3 ? 1 : -1) * (35 + (i * 17) % 40)}px`;
-    return c;
-  }));
+  const imgs = Array.from({ length: 18 }, (_, i) => el('img', { src: D.perritos[i % 6], alt: '' }));
+  const caja = el('div', { className: 'flotan', ariaHidden: 'true' }, ...imgs);
+  let bolas, antes;
+  // Reparte al inicio: busca para cada una un hueco libre.
+  function sembrar(w, h) {
+    const escala = Math.min(1, Math.sqrt(w * h) / 750), puestas = [];
+    for (const [i, img] of imgs.entries()) {
+      const px = (64 + (i * 29) % 64) * escala, r = px * .46;
+      img.style.width = px + 'px';
+      let x, y, libre = false;
+      for (let n = 0; n < 200 && !libre; n++) {
+        x = r + Math.random() * (w - 2 * r); y = r + Math.random() * (h - 2 * r);
+        libre = puestas.every(o => Math.hypot(o.x - x, o.y - y) > o.r + r);
+      }
+      const rumbo = Math.random() * 2 * Math.PI, paso = 14 + (i % 5) * 4; // píxeles por segundo
+      puestas.push({ img, px, r, x, y, paso, vx: Math.cos(rumbo) * paso, vy: Math.sin(rumbo) * paso });
+    }
+    return puestas;
+  }
+  function mover(dt, w, h) {
+    for (const o of bolas) { o.x += o.vx * dt; o.y += o.vy * dt; }
+    for (let i = 0; i < bolas.length; i++) for (let k = i + 1; k < bolas.length; k++) {
+      const p = bolas[i], q = bolas[k], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, encima = p.r + q.r - d;
+      if (encima <= 0) continue;
+      // Se separan y, si venían de frente, intercambian impulso: la grande se mueve menos.
+      const nx = dx / d, ny = dy / d, mp = p.r * p.r, mq = q.r * q.r, parte = mq / (mp + mq);
+      p.x -= nx * encima * parte; p.y -= ny * encima * parte; q.x += nx * encima * (1 - parte); q.y += ny * encima * (1 - parte);
+      const cierre = (p.vx - q.vx) * nx + (p.vy - q.vy) * ny;
+      if (cierre <= 0) continue;
+      p.vx -= 2 * parte * cierre * nx; p.vy -= 2 * parte * cierre * ny; q.vx += 2 * (1 - parte) * cierre * nx; q.vy += 2 * (1 - parte) * cierre * ny;
+    }
+    for (const o of bolas) {
+      if (o.x < o.r) { o.x = o.r; o.vx = Math.abs(o.vx); } else if (o.x > w - o.r) { o.x = w - o.r; o.vx = -Math.abs(o.vx); }
+      if (o.y < o.r) { o.y = o.r; o.vy = Math.abs(o.vy); } else if (o.y > h - o.r) { o.y = h - o.r; o.vy = -Math.abs(o.vy); }
+      const v = Math.hypot(o.vx, o.vy) || 1; o.vx *= o.paso / v; o.vy *= o.paso / v; // siempre lento
+      o.img.style.transform = `translate(${o.x - o.px / 2}px, ${o.y - o.px / 2}px)`;
+    }
+  }
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function cuadro(ahora) {
+    if (!caja.isConnected) return; // al salir de «Mis redes» se detiene
+    const w = caja.clientWidth, h = caja.clientHeight;
+    bolas ||= sembrar(w, h);
+    mover(Math.min(.05, (ahora - (antes ?? ahora)) / 1000), w, h);
+    antes = ahora;
+    if (!quieto) requestAnimationFrame(cuadro);
+  }
+  requestAnimationFrame(cuadro);
+  return caja;
 }
 function pintarRedes() {
   for (const e of [$('cabecera'), $('dias'), $('partidos'), cajaEstados]) e.hidden = true;
