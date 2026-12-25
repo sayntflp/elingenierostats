@@ -119,6 +119,7 @@
   .historia .seguir { padding: 8px 18px; border-radius: 999px; background: #0e0e0e; color: #fff; font-size: 20px; line-height: 24px; }
   .historia .cierre { margin-top: 28px; padding: 20px; border-radius: 30px; background: #0e0e0e; color: #fff; text-align: center; font-size: 22px; letter-spacing: 1px; }
   @media (max-width: 420px) { .historia .red { grid-template-columns: 72px minmax(0, 1fr); } .historia .red svg { width: 72px; height: 72px; } .historia .seguir { display: none; } }
+  .abre-banca { min-height: 66px; padding: 6px 24px; margin-left: 8px; background: var(--linea); color: #14181d; text-decoration: none; font-weight: 600; vertical-align: top; }
   .mi-marca { font-family: Anton, sans-serif; font-size: 22px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
   body { padding-bottom: 72px; } /* Para que el sello de Netlify no tape el final. */
   @media (min-width: 861px) { #partidos { flex-wrap: wrap; } }
@@ -143,6 +144,7 @@
       <p id="resumen"></p>
       <p id="corte" class="suave"></p>
       <button id="redes" class="abre-redes" type="button"></button>
+      <a class="abre-redes abre-banca" href="mi-banca/">Mi Banca</a>
     </div>
     <div id="cartel"></div>
   </header>
@@ -377,15 +379,7 @@ function detalle(j) {
     const b = el('b'), s = el('s'); b.style.width = x.p * 100 + '%'; s.style.left = r.umbral * 100 + '%';
     return el('div', { className: 'casa' }, el('span', { textContent: x.casa }), el('div', { className: 'pista' }, b, s), el('span', { textContent: pct(x.p) }));
   }), opinion(j));
-  const salida = el('span', { className: 'num' }); salida.setAttribute('role', 'status');
-  const entrada = el('input', { value: j.cuota, inputMode: 'decimal', id: 'c-' + j.id });
-  entrada.oninput = () => {
-    const c = Calc.cuota(entrada.value);
-    if (c === null) { salida.className = 'suave'; salida.textContent = 'Escribe una cuota como 1,85'; return; }
-    const ev = r.p * c - 1; salida.className = 'num ' + (ev > 0 ? 'bien' : 'mal'); salida.textContent = `${signo(ev)} de valor`;
-  };
-  entrada.oninput();
-  const lado = el('div', {}, el('label', { htmlFor: entrada.id, className: 'suave', textContent: `¿Qué cuota ves ahora en ${j.casa}?` }), el('p', {}, entrada, salida),
+  const lado = el('div', {},
     el('p', { textContent: `Solo tiene valor si paga más de ${fmt(r.justa)}.` }), j.notas.length ? el('ul', {}, ...j.notas.map(n => el('li', { textContent: n }))) : '');
   return el('div', { className: 'mas' }, casas, resultado(j) ? (j.notas.length ? el('ul', {}, ...j.notas.map(n => el('li', { textContent: n }))) : '') : lado);
 }
@@ -496,7 +490,7 @@ function tarjeta(j) {
     el('div', { className: 'cifras' }, cifra('Cuota', fmt(r.oferta), '', j.casa), cifra('Probabilidad', pct(r.p)), cifra('Valor', signo(r.ev), color)),
     barras(j), el('div', { className: 'nums', ariaHidden: 'true' }, ...j.ultimos.map(v => el('span', { className: j.cumple(v) ? 'si' : '', textContent: v }))),
     el('div', { className: 'suave', textContent: `Cumplió en ${j.aciertos} de los últimos 10 y en el ${pct(j.temporada, 0)} de la temporada` }),
-    resultado(j) ? '' : botonBajar(j, 'Descargar imagen'), el('details', {}, el('summary', { textContent: resultado(j) ? 'Ver cuentas' : 'Ver cuentas y probar otra cuota' }), detalle(j))));
+    resultado(j) ? '' : botonBajar(j, 'Descargar imagen'), el('details', {}, el('summary', { textContent: resultado(j) ? 'Ver cuentas' : 'Ver cuentas' }), detalle(j))));
 }
 
 const ESTADO_CORTO = { positivo: ['positiva', 'positivas'], fragil: ['frágil', 'frágiles'], negativo: ['sin ventaja', 'sin ventaja'] };
