@@ -26,7 +26,8 @@
   .fuerte, .fuerte:hover { background: var(--marca); border-color: var(--marca); color: var(--tinta); font-weight: 600; }
   .texto { background: none; border-color: transparent; padding: 8px; text-decoration: underline; text-underline-offset: 3px; }
 
-  .arriba { display: flex; align-items: center; gap: 12px; } .arriba img { width: 48px; height: 48px; object-fit: contain; } .arriba div { flex: 1; min-width: 0; } .arriba h1 { font: 400 24px/28px Anton, Impact, sans-serif; text-transform: uppercase; letter-spacing: .5px; } .arriba a { display: block; font-size: 14px; line-height: 20px; color: var(--suave); }
+  .arriba { display: flex; align-items: center; gap: 12px; } .arriba img { width: 48px; height: 48px; object-fit: contain; } .arriba div { flex: 1; min-width: 0; } .arriba h1 { font: 400 24px/28px Anton, Impact, sans-serif; text-transform: uppercase; letter-spacing: .5px; }
+  .volver { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; margin-bottom: 12px; padding: 8px 18px 8px 14px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; font-weight: 500; text-decoration: none; } .volver:hover { background: var(--alto); } .volver span { font-size: 26px; line-height: 24px; }
   .bancas { display: flex; gap: 8px; margin: 16px -16px 0; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; } .bancas button { flex: none; } .bancas [aria-pressed=true] { background: var(--texto); border-color: var(--texto); color: var(--fondo); font-weight: 500; }
   .total { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; margin-top: 24px; } .total strong { display: block; font: 400 clamp(52px, 16vw, 84px)/1.1 Anton, Impact, sans-serif; overflow-wrap: anywhere; }
   .doble { display: flex; padding: 4px; gap: 4px; background: var(--panel); border-radius: 12px; } .doble button { flex: 1; min-height: 44px; border-color: transparent; background: none; color: var(--suave); } .doble [aria-pressed=true] { background: var(--alto); border-color: var(--borde); color: var(--texto); }
@@ -245,6 +246,13 @@
     return (auto.lado === 'mas' ? hizo > l : hizo < l) ? 'acierto' : 'fallo';
   }
 
+  // Cambia los ajustes de una banca. Si pasa de unidades a dinero (o al revés), convierte sus apuestas.
+  function ajustar(b, datos) {
+    const factor = b.modo === datos.modo ? 1 : datos.modo === '$' ? datos.unidad : 1 / b.unidad;
+    if (factor !== 1) for (const a of b.apuestas) a.monto *= factor;
+    return Object.assign(b, datos);
+  }
+
   // Revisa un respaldo antes de usarlo. Devuelve los datos limpios o lanza un error entendible.
   function validar(d) {
     const mal = () => { throw new Error('Este archivo no es un respaldo de Mi Banca.'); };
@@ -253,7 +261,7 @@
     const bancas = d.bancas.map(b => {
       if (!b || !(b.inicio > 0) || !(b.unidad > 0) || !Array.isArray(b.apuestas) || !b.id || ids.has(b.id)) mal();
       ids.add(b.id);
-      return { id: txt(b.id, 40), nombre: txt(b.nombre, 40) || 'Mi banca', modo: b.modo === '$' ? '$' : 'u', moneda: /^[A-Z]{3}$/.test(b.moneda) ? b.moneda : 'MXN', inicio: +b.inicio, unidad: +b.unidad, limite: b.limite > 0 && b.limite <= 100 ? +b.limite : 5,
+      return { id: txt(b.id, 40), nombre: txt(b.nombre, 40) || 'Mi banca', modo: b.modo === '$' ? '$' : 'u', moneda: /^[A-Z]{3}$/.test(b.moneda) ? b.moneda : 'MXN', ver: b.modo === '$' && b.ver === '$' ? '$' : 'u', inicio: +b.inicio, unidad: +b.unidad, limite: b.limite > 0 && b.limite <= 100 ? +b.limite : 5,
         apuestas: b.apuestas.map(a => {
           if (!a || !a.id || !(a.cuota > 1) || !(a.monto > 0) || Number.isNaN(Date.parse(a.inicio))) mal();
           const x = a.auto, auto = x && x.jugador && x.linea ? Object.fromEntries(['dia', 'visita', 'local', 'jugador', 'mercado', 'lado', 'linea'].map(k => [k, txt(x[k], 60)])) : null;
@@ -263,7 +271,7 @@
     return { v: 1, activa: ids.has(d.activa) ? d.activa : bancas[0].id, bancas };
   }
 
-  const api = { neto, cerrada, diaDe, monto, grupo, resumen, agrupar, porDia, resolver, validar };
+  const api = { neto, cerrada, diaDe, monto, grupo, resumen, agrupar, porDia, resolver, ajustar, validar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Banca = api;
 })(this);
 </script>
@@ -274,29 +282,39 @@ function el(tag, props = {}, ...hijos) { const { aria, ...p } = props; const e =
 const LLAVE = 'mi-banca', CASAS = ['Novibet', 'bet365', 'Betano', 'Caliente', 'Codere', 'Playdoit'], TIPOS = ['puntos', 'rebotes', 'asistencias', 'triples', 'ganador', 'hándicap', 'total', 'combinada', 'otro'];
 const MONEDAS = { MXN: 'Peso mexicano', USD: 'Dólar', COP: 'Peso colombiano', ARS: 'Peso argentino', PEN: 'Sol peruano', CLP: 'Peso chileno', EUR: 'Euro' };
 const mayus = s => s[0].toUpperCase() + s.slice(1), id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const nueva = (nombre = 'Mi banca', extra = {}) => ({ id: id(), nombre, modo: 'u', moneda: 'MXN', inicio: 100, unidad: 1, limite: 5, apuestas: [], ...extra });
+const nueva = (nombre = 'Mi banca', extra = {}) => ({ id: id(), nombre, modo: 'u', ver: 'u', moneda: 'MXN', inicio: 100, unidad: 1, limite: 5, apuestas: [], ...extra });
 
-let S, feed = { jugadas: [], historial: [] }, mes = Banca.diaDe(Date.now()).slice(0, 7), diaElegido = null, enUnidades = false, danado = false, instalar = null, estrenando = false;
+let S, feed = { jugadas: [], historial: [] }, mes = Banca.diaDe(Date.now()).slice(0, 7), diaElegido = null, visto = null, danado = false, instalar = null, estrenando = false;
 function leer() {
   let t = null;
-  try { t = localStorage.getItem(LLAVE); if (t) return Banca.validar(JSON.parse(t)); }
+  try { t = localStorage.getItem(LLAVE); visto = t; if (t) return Banca.validar(JSON.parse(t)); }
   catch (e) { console.warn(e); if (t) { danado = true; try { localStorage.setItem(LLAVE + '-danado', t); } catch {} } }
   estrenando = !danado; const b = nueva(); return { v: 1, activa: b.id, bancas: [b] };
 }
 function guardar() {
   estrenando = false;
-  try { localStorage.setItem(LLAVE, JSON.stringify(S)); return true; }
+  try { const t = JSON.stringify(S); localStorage.setItem(LLAVE, t); visto = t; return true; }
   catch { avisar('No se pudo guardar en este navegador. Descarga un respaldo.'); return false; }
 }
-const banca = () => S.bancas.find(b => b.id === S.activa);
+// Mi Banca puede estar abierta en Chrome y en la app a la vez: antes de cambiar algo se lee lo último guardado, para no pisarlo.
+function sincronizar() {
+  let t = null; try { t = localStorage.getItem(LLAVE); } catch {}
+  if (!t || t === visto) return false;
+  const activa = S.activa; S = leer(); if (S.bancas.some(b => b.id === activa)) S.activa = activa; estrenando = false; return true;
+}
+const refrescar = () => { if (!hoja.open && sincronizar()) pintar(); };
+const porIdBanca = i => S.bancas.find(b => b.id === i);
+const banca = () => porIdBanca(S.activa);
 let relojNota; function avisar(t) { $('nota').textContent = t; clearTimeout(relojNota); relojNota = setTimeout(() => { $('nota').textContent = ''; }, 4000); }
 
 const num = (n, d) => n.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: 2 });
+const enU = b => b.modo === 'u' || b.ver !== '$';
 const redondo = n => Math.round(n * 100) / 100;
 function plata(n, b = banca(), signo = false) {
-  const u = b.modo === 'u' || enUnidades, v = redondo(b.modo === '$' && enUnidades ? n / b.unidad : n), t = num(Math.abs(v), Number.isInteger(v) ? 0 : 2);
+  const u = enU(b), v = redondo(b.modo === '$' && u ? n / b.unidad : n), t = num(Math.abs(v), Number.isInteger(v) ? 0 : 2);
   return (v < 0 ? '−' : signo && v > 0 ? '+' : '') + (u ? t + ' u' : '$' + t);
 }
+const otra = b => ({ ...b, ver: b.ver === '$' ? 'u' : '$' }); // la misma banca vista al revés
 const pct = n => (n === null ? '–' : num(redondo(n * 100), 0) + ' %'), color = n => (redondo(n) > 0 ? 'bien' : redondo(n) < 0 ? 'mal' : '');
 const fecha = (t, o = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) => new Date(t).toLocaleString('es-MX', o);
 const RES = { acierto: ['Ganada', 'bien'], fallo: ['Perdida', 'mal'], nula: ['Nula', 'suave'] };
@@ -321,7 +339,7 @@ function seccionMes(b) {
   const [y, m] = mes.split('-').map(Number), d = Banca.porDia(b, mes), total = Object.values(d).reduce((s, x) => s + x.ganancia, 0), hoy = Banca.diaDe(Date.now());
   const mover = n => { const f = new Date(y, m - 1 + n, 1); mes = Banca.diaDe(f).slice(0, 7); diaElegido = null; pintar(); };
   const celdas = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => {
-    const k = `${mes}-${String(i + 1).padStart(2, '0')}`, x = d[k], corto = x && (() => { const v = redondo(b.modo === '$' && enUnidades ? x.ganancia / b.unidad : x.ganancia); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('es-CO', { notation: Math.abs(v) >= 1000 ? 'compact' : 'standard', maximumFractionDigits: 1 }); })();
+    const k = `${mes}-${String(i + 1).padStart(2, '0')}`, x = d[k], corto = x && (() => { const v = redondo(b.modo === '$' && enU(b) ? x.ganancia / b.unidad : x.ganancia); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('es-CO', { notation: Math.abs(v) >= 1000 ? 'compact' : 'standard', maximumFractionDigits: 1 }); })();
     return el('button', { type: 'button', disabled: !x, className: [x ? (redondo(x.ganancia) > 0 ? 'gano' : redondo(x.ganancia) < 0 ? 'perdio' : '') : '', k === hoy ? 'hoy' : ''].join(' '), aria: { label: x ? `Día ${i + 1}: ${plata(x.ganancia, b, true)} en ${x.n} ${x.n === 1 ? 'apuesta' : 'apuestas'}` : `Día ${i + 1}, sin apuestas cerradas`, pressed: diaElegido === k }, onclick: () => { diaElegido = diaElegido === k ? null : k; pintar(); if (diaElegido) $('historial').scrollIntoView({ block: 'start' }); } }, String(i + 1), x ? el('b', { className: color(x.ganancia), textContent: corto }) : '');
   });
   const nombre = new Date(y, m - 1, 1).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }).replace(' de ', ' ');
@@ -339,11 +357,12 @@ function pintar() {
   const cerradas = b.apuestas.filter(a => a.resultado && (!diaElegido || Banca.diaDe(a.inicio) === diaElegido)).sort((x, y) => Date.parse(y.inicio) - Date.parse(x.inicio));
   const cifra = (t, v, c = '', nota = '') => el('div', {}, el('span', { className: 'chico suave', textContent: t }), el('b', { className: c, textContent: v }), nota ? el('span', { className: 'chico suave', textContent: nota }) : '');
   $('app').replaceChildren(
-    el('div', { className: 'arriba' }, el('img', { src: 'perrito.png', alt: '' }), el('div', {}, el('h1', { textContent: 'Mi Banca' }), el('a', { href: '../', textContent: 'Ver jugadas del día' })), el('button', { type: 'button', textContent: 'Ajustes', onclick: hojaAjustes })),
+    el('a', { className: 'volver', href: '../' }, el('span', { textContent: '‹', aria: { hidden: true } }), 'Volver a las jugadas'),
+    el('div', { className: 'arriba' }, el('img', { src: 'perrito.png', alt: '' }), el('div', {}, el('h1', { textContent: 'Mi Banca' })), el('button', { type: 'button', textContent: 'Ajustes', onclick: hojaAjustes })),
     danado ? el('p', { className: 'aviso ojo', style: 'margin-top:16px', textContent: 'Los datos guardados estaban dañados y empezaste con una banca nueva. Si tienes un respaldo, recupéralo en Ajustes.' }) : '',
-    el('div', { className: 'bancas', role: 'group', aria: { label: 'Bancas' } }, S.bancas.map(x => el('button', { type: 'button', textContent: x.nombre, aria: { pressed: x.id === b.id }, onclick: () => { S.activa = x.id; diaElegido = null; guardar(); pintar(); } })), el('button', { type: 'button', textContent: '+ Nueva', onclick: () => hojaBanca() })),
-    el('div', { className: 'total' }, el('div', {}, el('span', { className: 'suave', textContent: 'Banca actual' }), el('strong', { textContent: plata(r.total) }), el('span', { className: 'suave', textContent: r.enJuego ? `${plata(r.disponible)} disponibles y ${plata(r.enJuego)} en juego` : `Empezó en ${plata(b.inicio)}` })),
-      b.modo === '$' ? el('div', { className: 'doble', role: 'group', aria: { label: 'Ver en' } }, [[false, b.moneda], [true, 'Unidades']].map(([v, t]) => el('button', { type: 'button', textContent: t, aria: { pressed: enUnidades === v }, onclick: () => { enUnidades = v; pintar(); } }))) : ''),
+    el('div', { className: 'bancas', role: 'group', aria: { label: 'Bancas' } }, S.bancas.map(x => el('button', { type: 'button', textContent: x.nombre, aria: { pressed: x.id === b.id }, onclick: () => { sincronizar(); if (porIdBanca(x.id)) S.activa = x.id; diaElegido = null; guardar(); pintar(); } })), el('button', { type: 'button', textContent: '+ Nueva', onclick: () => hojaBanca() })),
+    el('div', { className: 'total' }, el('div', {}, el('span', { className: 'suave', textContent: 'Banca actual' }), el('strong', { textContent: plata(r.total) }), b.modo === '$' ? el('p', { style: 'font-size:18px;font-weight:500', textContent: `${plata(r.total, otra(b))} · 1 unidad = ${plata(b.unidad, { ...b, ver: '$' })}` }) : '', el('span', { className: 'suave', textContent: r.enJuego ? `${plata(r.disponible)} disponibles y ${plata(r.enJuego)} en juego` : `Empezó en ${plata(b.inicio)}` })),
+      b.modo === '$' ? el('div', { className: 'doble', role: 'group', aria: { label: 'Ver en' } }, [['u', 'Unidades'], ['$', b.moneda]].map(([v, t]) => el('button', { type: 'button', textContent: t, aria: { pressed: b.ver === v }, onclick: () => { sincronizar(); banca().ver = v; guardar(); pintar(); } }))) : ''),
     curva(r.serie),
     el('div', { className: 'cifras' }, cifra('Ganancia', plata(r.ganancia, b, true), color(r.ganancia)), cifra('ROI', pct(r.roi), color(r.roi || 0), 'por cada peso o unidad'), cifra('Acierto', pct(r.acierto)), cifra('Récord', `${r.aciertos}-${r.fallos}`, '', 'ganadas y perdidas')),
     !b.apuestas.length ? el('div', { className: 'vacio' }, el('h2', { textContent: 'Todavía no hay apuestas' }), el('p', { className: 'suave', textContent: 'Anota la primera con el botón de abajo. Las que elijas de nuestras jugadas se cierran solas cuando termina el partido.' }),
@@ -355,6 +374,7 @@ function pintar() {
       el('p', { textContent: 'Tus apuestas se guardan solo en este teléfono. Si lo cambias o borras los datos del navegador, se pierden: descarga un respaldo en Ajustes.' }), el('p', { textContent: 'Solo mayores de 18. Apuesta únicamente lo que puedas perder.' })));
 }
 function traerHistorial() {
+  sincronizar();
   const b = nueva('El Ingeniero', { apuestas: feed.historial.map((f, i) => ({ id: 'ing' + i + f.inicio, inicio: f.inicio, titulo: `${f.jugador}, ${f.apuesta[0].toLowerCase() + f.apuesta.slice(1)}`, juego: f.juego, mercado: TIPOS.find(t => f.apuesta.endsWith(t)) || 'otro', casa: f.casa, cuota: Calc.cuota(f.cuota), monto: f.unidades, resultado: f.resultado, hizo: null, auto: null })) });
   const actual = banca(); if (!actual.apuestas.length && S.bancas.length === 1 && actual.nombre === 'Mi banca') S.bancas = [actual, b]; else S.bancas.push(b);
   S.activa = b.id; mes = Banca.diaDe(b.apuestas.at(-1).inicio).slice(0, 7); guardar(); pintar(); avisar('Historial agregado como una banca aparte');
@@ -399,12 +419,13 @@ function form(a, j) {
   const tipo = el('select', {}, TIPOS.map(x => el('option', { value: x, textContent: mayus(x), selected: x === (a?.mercado ?? 'otro') })));
   const casa = el('input', { value: a?.casa ?? ult?.casa ?? j?.casa ?? '', maxLength: 40, placeholder: 'Ej.: Novibet' }); casa.setAttribute('list', 'casas');
   const cuota = el('input', { value: a ? num(a.cuota, 2) : j ? j.cuota : '', required: true, autocomplete: 'off', placeholder: '1,85 o -118' });
-  const monto = el('input', { value: num(a?.monto ?? b.unidad, 0), required: true, inputMode: 'decimal', autocomplete: 'off' });
+  const aU = b.modo === '$' && enU(b) ? b.unidad : 1; // el monto se escribe en lo que estás viendo
+  const monto = el('input', { value: num((a?.monto ?? b.unidad) / aU, 0), required: true, inputMode: 'decimal', autocomplete: 'off' });
   const inicio = el('input', { type: 'datetime-local', value: paraInput(a?.inicio ?? Date.now()), required: true });
   const cuenta = el('p', { className: 'aviso', role: 'status' });
   const calcular = () => {
-    const c = Calc.cuota(cuota.value), m = Banca.monto(monto.value), total = Banca.resumen(b).total, trozos = [];
-    if (c && m) trozos.push(el('span', { textContent: `Si gana, sumas ${plata(m * (c - 1), b)}. ` })); else trozos.push(el('span', { className: 'suave', textContent: 'Escribe la cuota y el monto. ' }));
+    const c = Calc.cuota(cuota.value), m = Banca.monto(monto.value) * aU, total = Banca.resumen(b).total, trozos = [];
+    if (c && m) trozos.push(el('span', { textContent: `${b.modo === '$' ? `Apuestas ${plata(m, b)} (${plata(m, otra(b))}). ` : ''}Si gana, sumas ${plata(m * (c - 1), b)}. ` })); else trozos.push(el('span', { className: 'suave', textContent: 'Escribe la cuota y el monto. ' }));
     if (j?.justa && c) trozos.push(el('span', { className: c > j.justa ? 'bien' : 'mal', textContent: c > j.justa ? 'A esta cuota sí tiene valor. ' : `Solo tiene valor si paga más de ${num(j.justa, 2)}. ` }));
     if (m && m > total * b.limite / 100) trozos.push(el('span', { className: 'ojo', textContent: `Pasa tu límite: ${num(b.limite, 0)} % de la banca son ${plata(Math.max(0, total) * b.limite / 100)}.` }));
     cuenta.replaceChildren(...trozos);
@@ -413,14 +434,14 @@ function form(a, j) {
   const f = el('form', { noValidate: false },
     j ? el('div', {}, el('b', { style: 'font-size:18px;font-weight:500', textContent: tituloDe(j) }), el('p', { className: 'suave', textContent: `${j.visita} en ${j.local} · ${fecha(j.inicio)}` }), j.duda ? el('p', { className: 'ojo', textContent: 'En duda: confirma que juega.' }) : '') : campo('Apuesta', titulo),
     !j ? el('div', { className: 'dos' }, campo('Partido', juego), campo('Tipo', tipo)) : '',
-    el('div', { className: 'dos' }, campo('Cuota', cuota, j ? el('span', { className: 'chico suave', style: 'margin:4px 0 0', textContent: `Es la de ${j.casa}. Cámbiala si la tuya es otra.` }) : ''), campo(b.modo === 'u' ? 'Unidades' : `Monto en ${b.moneda}`, monto)),
+    el('div', { className: 'dos' }, campo('Cuota', cuota, j ? el('span', { className: 'chico suave', style: 'margin:4px 0 0', textContent: `Es la de ${j.casa}. Cámbiala si la tuya es otra.` }) : ''), campo(enU(b) ? 'Unidades' : `Monto en ${b.moneda}`, monto)),
     el('div', { className: j ? '' : 'dos' }, campo('Casa', casa), j ? '' : campo('Fecha y hora', inicio)), cuenta,
     a ? el('div', { className: 'campo' }, el('span', { textContent: 'Resultado' }), doble([[null, 'Abierta'], ['acierto', 'Ganó'], ['fallo', 'Perdió'], ['nula', 'Nula']], resultado, v => { resultado = v; }, 'cuatro')) : '',
     el('div', { className: 'botones' }, el('button', { className: 'fuerte', textContent: a ? 'Guardar cambios' : 'Anotar apuesta' })));
   f.oninput = calcular; limpiar(f);
   f.onsubmit = e => {
     e.preventDefault();
-    const c = Calc.cuota(cuota.value), m = Banca.monto(monto.value);
+    const c = Calc.cuota(cuota.value), m = Banca.monto(monto.value) * aU;
     if (!j && !titulo.value.trim()) return mal(titulo, 'Escribe qué apostaste');
     if (!c) return mal(cuota, 'Escribe una cuota como 1,85 o una americana con signo, como -118');
     if (!m) return mal(monto, 'Escribe un monto mayor que cero');
@@ -429,38 +450,45 @@ function form(a, j) {
     const x = { ...base, casa: casa.value.trim(), cuota: c, monto: m, resultado };
     // Si la apuesta cambia a mano, el resultado automático ya no la vuelve a tocar.
     if (a && (a.resultado !== resultado || a.titulo !== x.titulo)) { x.auto = null; x.hizo = null; }
-    if (a) b.apuestas[b.apuestas.indexOf(a)] = x; else if (!b.apuestas.some(y => y.id === x.id)) b.apuestas.push(x);
+    sincronizar(); const destino = porIdBanca(b.id); if (!destino) { hoja.close(); return avisar('Esa banca ya no existe'); }
+    const i = destino.apuestas.findIndex(y => y.id === x.id); if (i >= 0) { if (a) destino.apuestas[i] = x; } else destino.apuestas.push(x);
     if (guardar()) avisar(a ? 'Cambios guardados' : 'Apuesta anotada'); hoja.close(); pintar(); navigator.storage?.persist?.(); revisar();
   };
   calcular(); return f;
 }
 
 function hojaApuesta(a) {
-  const b = banca(), poner = r => { a.resultado = r; a.auto = null; guardar(); hoja.close(); pintar(); avisar('Resultado guardado'); }, n = Banca.neto(a);
+  const b = banca(), actual = () => { sincronizar(); return porIdBanca(b.id)?.apuestas.find(x => x.id === a.id); }, poner = r => { const x = actual(); if (x) { x.resultado = r; x.auto = null; } guardar(); hoja.close(); pintar(); avisar('Resultado guardado'); }, n = Banca.neto(a);
   abrir(a.titulo, el('p', { className: 'suave', textContent: [a.juego, fecha(a.inicio), a.casa].filter(Boolean).join(' · ') }),
     el('p', { style: 'margin-top:12px', textContent: `${plata(a.monto)} a cuota ${num(a.cuota, 2)}. ${a.resultado ? `${RES[a.resultado][0]}: ${plata(n, b, true)}.` : `Si gana, sumas ${plata(a.monto * (a.cuota - 1), b)}.`}` }),
     a.auto && !a.resultado ? el('p', { className: 'suave', style: 'margin-top:8px', textContent: Date.parse(a.inicio) > Date.now() - 144e5 ? 'Se cierra sola cuando termine el partido y abras la app.' : 'No encontramos el resultado. Si el jugador no jugó, revisa cómo la cerró tu casa y márcala aquí.' }) : '',
     !a.resultado ? el('div', { className: 'botones', style: 'margin-top:16px' }, el('button', { type: 'button', className: 'bien', textContent: 'Ganó', onclick: () => poner('acierto') }), el('button', { type: 'button', className: 'mal', textContent: 'Perdió', onclick: () => poner('fallo') }), el('button', { type: 'button', textContent: 'Nula', onclick: () => poner('nula') })) : '',
     el('div', { className: 'botones', style: 'margin-top:16px' }, !a.resultado && Date.parse(a.inicio) > Date.now() ? el('button', { type: 'button', textContent: 'Recordarme en el calendario', onclick: () => recordatorio(a) }) : '', el('button', { type: 'button', textContent: 'Editar', onclick: () => formulario(a, null) }),
-      el('button', { type: 'button', className: 'texto mal', textContent: 'Borrar', onclick: () => confirmar('¿Borrar esta apuesta?', 'Deja de contar en tu banca y no se puede recuperar.', 'Borrar apuesta', () => { b.apuestas = b.apuestas.filter(x => x !== a); guardar(); pintar(); }) })));
+      el('button', { type: 'button', className: 'texto mal', textContent: 'Borrar', onclick: () => confirmar('¿Borrar esta apuesta?', 'Deja de contar en tu banca y no se puede recuperar.', 'Borrar apuesta', () => { sincronizar(); const y = porIdBanca(b.id); if (y) y.apuestas = y.apuestas.filter(x => x.id !== a.id); guardar(); pintar(); }) })));
 }
 function confirmar(t, texto, boton, hacer) { abrir(t, el('p', { textContent: texto }), el('div', { className: 'botones', style: 'margin-top:16px' }, el('button', { type: 'button', className: 'mal', textContent: boton, onclick: () => { hoja.close(); hacer(); } }), el('button', { type: 'button', textContent: 'Cancelar', onclick: () => hoja.close() }))); }
 
 function hojaBanca(b) {
-  const nombre = el('input', { value: b?.nombre ?? '', required: true, maxLength: 40, placeholder: 'Ej.: NBA, Novibet, Combinadas' }), capital = el('input', { value: b ? num(b.inicio, 0) : '100', required: true, inputMode: 'decimal' }), limite = el('input', { value: num(b?.limite ?? 5, 0), required: true, inputMode: 'decimal' });
-  const moneda = el('select', {}, Object.entries(MONEDAS).map(([k, v]) => el('option', { value: k, textContent: `${k} · ${v}`, selected: k === (b?.moneda ?? 'MXN') }))), unidad = el('input', { value: b?.modo === '$' ? num(b.unidad, 0) : '10', inputMode: 'decimal' });
-  let modo = b?.modo ?? 'u'; const dinero = el('div', { className: 'dos', hidden: modo === 'u' }, campo('Moneda', moneda), campo('1 unidad vale', unidad));
-  const f = el('form', {}, campo('Nombre', nombre), b ? '' : el('div', { className: 'campo' }, el('span', { textContent: '¿Cómo la llevas?' }), doble([['u', 'Unidades'], ['$', 'Dinero']], modo, v => { modo = v; dinero.hidden = v === 'u'; capital.value = v === 'u' ? '100' : '1.000'; })),
-    el('div', { className: 'dos' }, campo('Capital inicial', capital), campo('Límite por apuesta (%)', limite)), dinero, el('p', { className: 'chico suave', textContent: 'Te avisamos si una apuesta pasa del límite. Muchos usan de 1 a 5 %.' }),
+  const nombre = el('input', { value: b?.nombre ?? '', required: true, maxLength: 40, placeholder: 'Ej.: NBA, Novibet, Combinadas' }), capital = el('input', { value: b ? num(b.inicio, 0) : '1.000', required: true, inputMode: 'decimal' }), limite = el('input', { value: num(b?.limite ?? 5, 0), required: true, inputMode: 'decimal' });
+  const moneda = el('select', {}, Object.entries(MONEDAS).map(([k, v]) => el('option', { value: k, textContent: `${k} · ${v}`, selected: k === (b?.moneda ?? 'MXN') }))), partes = el('input', { value: b?.modo === '$' ? num(redondo(b.inicio / b.unidad), 0) : '100', inputMode: 'decimal' });
+  let modo = b?.modo ?? '$'; const rotulo = el('span'), cuenta = el('p', { className: 'aviso', role: 'status' }), dinero = el('div', { className: 'dos' }, campo('Dividido en (unidades)', partes), campo('Moneda', moneda));
+  const calcular = () => {
+    const c = Banca.monto(capital.value), n = Banca.monto(partes.value), l = Banca.monto(limite.value); dinero.hidden = modo === 'u'; rotulo.textContent = modo === 'u' ? 'Capital en unidades' : 'Capital en dinero';
+    const u = modo === 'u' ? 1 : c && n ? c / n : 0;
+    cuenta.textContent = !c || !u ? 'Escribe el capital y en cuántas unidades lo divides.' : (modo === '$' ? `1 unidad = $${num(redondo(u), Number.isInteger(redondo(u)) ? 0 : 2)}. ` : '') + (l ? `Tu límite por apuesta: ${modo === '$' ? `$${num(redondo(c * l / 100), 0)}, o ` : ''}${num(redondo(c * l / 100 / u), 0)} u.` : '');
+  };
+  const f = el('form', {}, campo('Nombre', nombre), el('div', { className: 'campo' }, el('span', { textContent: '¿Cómo la llevas?' }), doble([['$', 'Dinero y unidades'], ['u', 'Solo unidades']], modo, v => { modo = v; if (!b) capital.value = v === 'u' ? '100' : '1.000'; calcular(); })),
+    el('div', { className: 'dos' }, el('label', {}, rotulo, capital), campo('Límite por apuesta (%)', limite)), dinero, cuenta, el('p', { className: 'chico suave', textContent: 'Te avisamos si una apuesta pasa del límite. Muchos usan de 1 a 5\u00a0%.' }),
     el('div', { className: 'botones' }, el('button', { className: 'fuerte', textContent: b ? 'Guardar cambios' : 'Crear banca' })),
-    b && S.bancas.length > 1 ? el('button', { type: 'button', className: 'texto mal', textContent: 'Borrar esta banca', onclick: () => confirmar(`¿Borrar «${b.nombre}»?`, `Se borran también sus ${b.apuestas.length} apuestas y no se pueden recuperar sin un respaldo.`, 'Borrar banca', () => { S.bancas = S.bancas.filter(x => x !== b); S.activa = S.bancas[0].id; guardar(); pintar(); }) }) : '');
-  limpiar(f);
+    b && S.bancas.length > 1 ? el('button', { type: 'button', className: 'texto mal', textContent: 'Borrar esta banca', onclick: () => confirmar(`¿Borrar «${b.nombre}»?`, `Se borran también sus ${b.apuestas.length} apuestas y no se pueden recuperar sin un respaldo.`, 'Borrar banca', () => { sincronizar(); if (S.bancas.length > 1) { S.bancas = S.bancas.filter(x => x.id !== b.id); if (!banca()) S.activa = S.bancas[0].id; guardar(); } pintar(); }) }) : '');
+  limpiar(f); f.addEventListener('input', calcular); calcular();
   f.onsubmit = e => {
-    e.preventDefault(); const c = Banca.monto(capital.value), l = Banca.monto(limite.value), u = modo === 'u' ? 1 : Banca.monto(unidad.value);
-    if (!nombre.value.trim()) return mal(nombre, 'Ponle un nombre'); if (!c) return mal(capital, 'Escribe un capital mayor que cero'); if (!l || l > 100) return mal(limite, 'Escribe un número de 1 a 100'); if (!u) return mal(unidad, 'Escribe cuánto vale una unidad');
-    const datos = { nombre: nombre.value.trim(), modo, moneda: moneda.value, inicio: c, limite: l, unidad: u };
-    if (b) Object.assign(b, datos); else { const x = nueva(datos.nombre, datos); if (estrenando) S.bancas = []; S.bancas.push(x); S.activa = x.id; diaElegido = null; }
-    guardar(); hoja.close(); pintar();
+    e.preventDefault(); const c = Banca.monto(capital.value), l = Banca.monto(limite.value), n = Banca.monto(partes.value);
+    if (!nombre.value.trim()) return mal(nombre, 'Ponle un nombre'); if (!c) return mal(capital, 'Escribe un capital mayor que cero'); if (!l || l > 100) return mal(limite, 'Escribe un número de 1 a 100'); if (modo === '$' && !n) return mal(partes, 'Escribe en cuántas unidades la divides');
+    const datos = { nombre: nombre.value.trim(), modo, moneda: moneda.value, inicio: c, limite: l, unidad: modo === 'u' ? 1 : c / n };
+    sincronizar();
+    if (b) { const x = porIdBanca(b.id); if (x) Banca.ajustar(x, datos); } else { const x = nueva(datos.nombre, datos); if (estrenando) S.bancas = []; S.bancas.push(x); S.activa = x.id; diaElegido = null; }
+    if (guardar()) avisar(b ? 'Cambios guardados' : 'Banca creada'); hoja.close(); pintar();
   };
   abrir(b ? 'Editar banca' : 'Nueva banca', f);
 }
@@ -486,21 +514,22 @@ const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/', SI
 const pedir = u => fetch(ESPN + u).then(r => (r.ok ? r.json() : Promise.reject(r.status))), sigla = c => SIGLAS[c.team.abbreviation] || c.team.abbreviation;
 let revisando = false;
 async function revisar() {
-  if (revisando) return; revisando = true; let cerro = 0;
+  if (revisando) return; revisando = true; let cerro = 0; const cierres = []; sincronizar();
   try {
-    const listas = S.bancas.flatMap(b => b.apuestas).filter(a => a.auto && !a.resultado && Date.parse(a.inicio) < Date.now()), actas = {};
+    const listas = S.bancas.flatMap(b => b.apuestas.map(a => ({ ...a, de: b.id }))).filter(a => a.auto && !a.resultado && Date.parse(a.inicio) < Date.now()), actas = {};
     for (const dia of new Set(listas.map(a => a.auto.dia))) {
       const { events } = await pedir('scoreboard?dates=' + dia.replaceAll('-', ''));
       for (const a of listas.filter(a => a.auto.dia === dia)) {
         const e = events.find(e => e.status.type.completed && e.competitions[0].competitors.every(c => sigla(c) === (c.homeAway === 'home' ? a.auto.local : a.auto.visita))); if (!e) continue;
         actas[e.id] ??= await pedir('summary?event=' + e.id).then(s => new Map(s.boxscore.players.flatMap(q => q.statistics).flatMap(s => s.athletes.map(x => [x.athlete.displayName, x.stats.length ? Object.fromEntries(s.keys.map((k, i) => [k, x.stats[i]])) : null]))));
         if (!actas[e.id].has(a.auto.jugador)) continue;
-        const s = actas[e.id].get(a.auto.jugador), v = s ? parseInt(s[DATO[a.auto.mercado]], 10) : null; if (Number.isNaN(v) || a.resultado) continue;
-        a.resultado = Banca.resolver(a.auto, v); a.hizo = v; cerro++;
+        const s = actas[e.id].get(a.auto.jugador), v = s ? parseInt(s[DATO[a.auto.mercado]], 10) : null; if (Number.isNaN(v) ) continue;
+        cierres.push({ de: a.de, id: a.id, resultado: Banca.resolver(a.auto, v), hizo: v });
       }
     }
   } catch (e) { console.warn('No pude traer resultados de ESPN', e); }
-  revisando = false;
+  revisando = false; sincronizar();
+  for (const x of cierres) { const a = porIdBanca(x.de)?.apuestas.find(a => a.id === x.id); if (a && a.auto && !a.resultado) { a.resultado = x.resultado; a.hizo = x.hizo; cerro++; } }
   if (cerro) { guardar(); if (!hoja.open) pintar(); avisar(cerro === 1 ? 'Se cerró una apuesta' : `Se cerraron ${cerro} apuestas`); }
 }
 
@@ -508,12 +537,13 @@ S = leer(); pintar();
 // Desde «Crear banca» en la página de jugadas: abre el formulario si todavía no hay ninguna.
 if (location.hash === '#crear') { history.replaceState(null, '', './'); if (estrenando) hojaBanca(); }
 $('agregar').onclick = hojaAgregar;
-hoja.addEventListener('close', pintar);
+hoja.addEventListener('close', () => { sincronizar(); pintar(); });
+addEventListener('pageshow', refrescar); addEventListener('focus', refrescar);
 const traerFeed = () => fetch('jugadas.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { feed = d; if (!hoja.open) pintar(); }).catch(e => console.warn('Sin jugadas', e));
 traerFeed(); revisar();
 setInterval(revisar, 300000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { traerFeed(); revisar(); } });
-addEventListener('storage', e => { if (e.key === LLAVE && !hoja.open) { S = leer(); pintar(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refrescar(); traerFeed(); revisar(); } });
+addEventListener('storage', e => { if (e.key === LLAVE) refrescar(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; if (!hoja.open) pintar(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
 </script>
