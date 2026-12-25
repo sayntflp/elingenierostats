@@ -358,13 +358,25 @@ function barras(j) {
   return diez;
 }
 
+// Segunda opinión: minutos, ritmo y bajas. No cambia el estado de la jugada, que sale de las casas.
+function opinion(j) {
+  const m = j.metodo; if (!m) return '';
+  if (m.motivo) return el('div', { className: 'suave', style: 'margin-top:12px', textContent: `Segunda opinión: sin cálculo. ${m.motivo}.` });
+  const nombres = v => v.slice(0, 3).join(', ') + (v.length > 3 ? ` y ${v.length - 3} más` : '');
+  const lista = [`Juega unos ${fmt(m.minutos, 0)} minutos y hace ${fmt(m.por36, 1)} ${j.mercado} por cada 36.`,
+    m.faltan.length ? `Falta ahora: ${nombres(m.faltan)}.` : '', m.vuelven.length ? `Vuelve o es nuevo: ${nombres(m.vuelven)}.` : '',
+    Math.abs(m.ajuste) >= .005 ? `Por esos cambios, la proyección ${m.ajuste > 0 ? 'sube' : 'baja'} ${pct(Math.abs(m.ajuste))}.` : ''].filter(Boolean);
+  return el('div', { style: 'margin-top:12px' }, el('p', {}, el('b', { textContent: 'Segunda opinión: ' }), el('span', { className: m.aFavor ? 'bien' : 'mal', textContent: m.aFavor ? 'a favor' : 'en contra' })),
+    el('p', { textContent: `Proyecta ${fmt(m.proyeccion, 1)} ${j.mercado} y le da ${pct(m.prob, 0)} de probabilidad.` }), el('ul', {}, ...lista.map(x => el('li', { textContent: x }))));
+}
+
 function detalle(j) {
   const { r } = j;
   const usadas = r.referencias.filter(x => x.usada);
   const casas = el('div', {}, el('p', { className: 'suave', textContent: `Probabilidad según cada casa. La marca es lo que necesitas a esta cuota: ${pct(r.umbral)}.` }), ...usadas.map(x => {
     const b = el('b'), s = el('s'); b.style.width = x.p * 100 + '%'; s.style.left = r.umbral * 100 + '%';
     return el('div', { className: 'casa' }, el('span', { textContent: x.casa }), el('div', { className: 'pista' }, b, s), el('span', { textContent: pct(x.p) }));
-  }));
+  }), opinion(j));
   const salida = el('span', { className: 'num' }); salida.setAttribute('role', 'status');
   const entrada = el('input', { value: j.cuota, inputMode: 'decimal', id: 'c-' + j.id });
   entrada.oninput = () => {
