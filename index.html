@@ -119,8 +119,11 @@
   .historia .seguir { padding: 8px 18px; border-radius: 999px; background: #0e0e0e; color: #fff; font-size: 20px; line-height: 24px; }
   .historia .cierre { margin-top: 28px; padding: 20px; border-radius: 30px; background: #0e0e0e; color: #fff; text-align: center; font-size: 22px; letter-spacing: 1px; }
   @media (max-width: 420px) { .historia .red { grid-template-columns: 72px minmax(0, 1fr); } .historia .red svg { width: 72px; height: 72px; } .historia .seguir { display: none; } }
-  .dos-bancas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 440px; margin-top: 12px; } .dos-bancas > * { display: block; min-height: 68px; padding: 10px 16px; border: 1px solid var(--borde); border-radius: var(--r-caja); background: var(--panel); color: inherit; text-align: left; text-decoration: none; } .dos-bancas strong { display: block; font-size: 17px; font-weight: 600; line-height: 24px; } .dos-bancas small { display: block; font-size: 13px; line-height: 20px; color: var(--suave); }
-  #crear-banca { background: var(--linea); border-color: var(--linea); color: #14181d; } #crear-banca small { color: #14181d; }
+  #menu { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 16px 0; } #menu[hidden] { display: none; } #menu button { min-height: 68px; padding: 10px 16px; text-align: left; border: 1px solid var(--borde); border-radius: var(--r-caja); background: var(--panel); color: inherit; } #menu strong { display: block; font-size: 17px; font-weight: 600; line-height: 24px; } #menu small { display: block; font-size: 13px; line-height: 20px; color: var(--suave); }
+  #menu button[aria-pressed=true] { background: var(--linea); border-color: var(--linea); color: #14181d; } #menu button[aria-pressed=true] small { color: #14181d; }
+  #crear-banca { display: inline-block; padding: 8px 16px; border-radius: var(--r-control); background: var(--linea); color: #14181d; font-weight: 600; text-decoration: none; }
+  @media (max-width: 860px) { #lista > .juego > .banca { padding: 16px; } }
+  @media (max-width: 600px) { #menu { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .mi-marca { font-family: Anton, sans-serif; font-size: 22px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
   body { padding-bottom: 72px; } /* Para que el sello de Netlify no tape el final. */
   @media (min-width: 861px) { #partidos { flex-wrap: wrap; } }
@@ -128,9 +131,6 @@
   .bajas { margin: 8px 0; font-size: 13px; line-height: 20px; color: var(--suave); } .juego > .bajas { padding: 0 20px; } .bajas b { color: var(--texto); font-weight: 500; }
   /* Tendencias */
   #tendencias { margin: 16px 0; } #tendencias p { margin: 12px 0 0; }
-  #abre-tendencias { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; padding: 16px; text-align: left; border: 1px solid var(--linea); border-radius: var(--r-caja); background: var(--panel); color: inherit; }
-  #abre-tendencias strong { display: block; font-size: 20px; font-weight: 500; line-height: 26px; } #abre-tendencias small { display: block; font-size: 13px; color: var(--suave); }
-  #abre-tendencias .ico { color: var(--linea); transition: transform var(--curva); } #abre-tendencias[aria-expanded=true] .ico { transform: rotate(90deg); }
   /* Nuestra banca */
   .perrito { object-fit: contain; flex: none; } .juego h2 .perrito { width: 56px; height: 56px; } .barra .perrito { width: 26px; height: 26px; } .abrir .perrito { width: 56px; height: 56px; } .tope .perrito { width: 36px; height: 36px; }
   .banca { padding: 0 20px 20px; } .banca .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0 0 20px; } .banca .cifras b { font-size: 26px; line-height: 34px; }
@@ -149,14 +149,10 @@
       <h1 id="titulo"></h1>
       <p id="resumen"></p>
       <p id="corte" class="suave"></p>
-      <button id="redes" class="abre-redes" type="button"></button>
-      <div class="dos-bancas">
-        <button id="ver-banca" type="button"></button>
-        <a id="crear-banca" href="mi-banca/#crear"></a>
-      </div>
     </div>
     <div id="cartel"></div>
   </header>
+  <nav id="menu" aria-label="Secciones"></nav>
   <div class="barra" id="dias" role="group" aria-label="Día"></div>
   <div class="barra" id="partidos" role="group" aria-label="Partido"></div>
   <div class="barra" id="estados" role="group" aria-label="Estado"></div>
@@ -554,9 +550,6 @@ const REDES = [
   ['Facebook', 'Data Stats', 'https://www.facebook.com/1504630929396866'],
   ['YouTube', '@datastats-l8x', 'https://www.youtube.com/@datastats-l8x'],
   ['WhatsApp', 'Nuestro canal', CANAL_WHATSAPP]].filter(r => r[2]);
-$('redes').append(perrito(), el('span', { textContent: 'Mis redes' }));
-$('redes').onclick = () => { location.hash = 'redes'; };
-// Las seis caritas del perrito, tres veces cada una: flotan despacio y rebotan entre sí, como canicas.
 function caritas() {
   const imgs = Array.from({ length: 18 }, (_, i) => el('img', { src: D.perritos[i % 6], alt: '' }));
   const caja = el('div', { className: 'flotan', ariaHidden: 'true' }, ...imgs);
@@ -609,7 +602,7 @@ function caritas() {
   return caja;
 }
 function pintarRedes() {
-  for (const e of [$('cabecera'), $('dias'), $('partidos'), cajaEstados]) e.hidden = true;
+  for (const e of [$('cabecera'), $('menu'), $('dias'), $('partidos'), cajaEstados]) e.hidden = true;
   const marca = el('div', { className: 'marca cond' }, perrito(), el('span', {}, 'El Ingeniero P', el('i', { textContent: 'i' }), 'cks'));
   $('lista').replaceChildren(el('div', { className: 'historia' }, caritas(), el('div', {},
     el('button', { className: 'volver', ariaLabel: 'Volver a los partidos', title: 'Partidos', onclick: () => { location.hash = dia; } }, el('span', { className: 'ico atras' })),
@@ -619,13 +612,9 @@ function pintarRedes() {
 }
 
 function pintarMovil() {
-  if (partido === 'banca') {
-    for (const e of [$('cabecera'), $('dias'), $('partidos'), cajaEstados]) e.hidden = true;
-    $('lista').replaceChildren(el('div', { className: 'tope' }, el('button', { ariaLabel: 'Partidos', title: 'Partidos', onclick: () => { location.hash = dia; } }, el('span', { className: 'ico atras' })), perrito(), el('h2', { textContent: 'Nuestra banca', tabIndex: -1, id: 'juego' })), pintarBanca());
-    return;
-  }
   const p = D.partidos.find(x => x.id === partido);
   $('cabecera').hidden = !!p;
+  $('menu').hidden = !!p;
   $('dias').hidden = !!p;
   $('partidos').hidden = true;
   cajaEstados.hidden = !p || sinCuotas(p);
@@ -647,14 +636,25 @@ function pintarMovil() {
 
 const cajaEstados = $('estados');
 const movil = matchMedia('(max-width: 860px)');
-function pintarAccesos() {
+// Las cuatro secciones. Banca, Tendencias y Redes van en la dirección, como los partidos.
+function pintarMenu() {
+  const actual = ['banca', 'tendencias', 'redes'].includes(partido) ? partido : 'jugadas';
+  const n = D.tendencias.filter(t => t.dia === dia).reduce((a, t) => a + t.lista.length, 0);
+  $('menu').replaceChildren(...[['jugadas', 'Jugadas', 'Por partido'], ['tendencias', 'Tendencias', n ? `${n} de momio bajo` : 'Momio bajo'], ['banca', 'Banca', `${uni(B.total)} unidades`], ['redes', 'Redes', 'Síguenos']].map(([v, t, d]) => {
+    const b = el('button', { onclick: () => { location.hash = v === 'jugadas' ? dia : v; } }, el('strong', { textContent: t }), el('small', { textContent: d }));
+    b.setAttribute('aria-pressed', v === actual); return b;
+  }));
+}
+function pintarSeccion() {
+  for (const e of [$('cabecera'), $('menu')]) e.hidden = false;
+  $('dias').hidden = partido !== 'tendencias';
+  for (const e of [$('partidos'), cajaEstados]) e.hidden = true;
+  if (partido === 'tendencias') return $('lista').replaceChildren();
   let mia = false; try { mia = !!localStorage.getItem('mi-banca'); } catch {}
-  const par = (t, n) => [el('strong', { textContent: t }), el('small', { textContent: n })];
-  $('ver-banca').replaceChildren(...par('Nuestra banca', `${uni(B.total)} unidades`)); $('ver-banca').onclick = () => { location.hash = 'banca'; };
-  $('crear-banca').replaceChildren(...par(mia ? 'Mi banca' : 'Crear banca', mia ? 'Ver mis apuestas' : 'Lleva la tuya')); $('crear-banca').href = mia ? 'mi-banca/' : 'mi-banca/#crear';
+  $('lista').replaceChildren(el('section', { className: 'juego' }, el('header', {}, el('h2', { className: 'equipos', id: 'juego', tabIndex: -1 }, perrito(), el('span', { textContent: 'Nuestra banca' })),
+    el('a', { id: 'crear-banca', href: mia ? 'mi-banca/' : 'mi-banca/#crear', textContent: mia ? 'Ver mi banca' : 'Crear mi banca' })), pintarBanca()));
 }
 // Tendencias: momio bajo para apostar en derecha. No cuentan como jugadas ni entran en la banca.
-let verTendencias = false;
 function tarjetaTendencia(x) {
   const j = { ...x, linea: x.n - .5, r: { linea: x.n - .5 }, cumple: v => v >= x.n };
   const banda = el('div', { className: 'banda' + (x.foto ? '' : ' sin') }, el('h3', { textContent: x.nombre }), el('p', { textContent: `${x.equipo} · ${Math.round(x.minutos)} min` }), logo(x.equipo), x.foto ? foto(j) : '');
@@ -666,18 +666,14 @@ function tarjetaTendencia(x) {
     barras(j), el('div', { className: 'nums', ariaHidden: 'true' }, ...x.ultimos.map(v => el('span', { className: j.cumple(v) ? 'si' : '', textContent: v })))));
 }
 function pintarTendencias() {
-  const T = D.tendencias.filter(t => t.dia === dia && t.lista.length && (partido === 'todos' || partido === t.partido));
-  const lista = T.flatMap(t => t.lista);
-  $('tendencias').hidden = !lista.length;
-  if (!lista.length) return $('tendencias').replaceChildren();
-  const boton = el('button', { id: 'abre-tendencias', onclick: () => { verTendencias = !verTendencias; pintarTendencias(); $('abre-tendencias').focus(); } },
-    el('span', {}, el('strong', { textContent: 'Tendencias para derechas' }), el('small', { textContent: `${lista.length} ${lista.length === 1 ? 'jugada' : 'jugadas'} de momio bajo` })), el('span', { className: 'ico' }));
-  boton.setAttribute('aria-expanded', verTendencias);
-  $('tendencias').replaceChildren(boton, ...(verTendencias ? [el('div', { className: 'tarjetas' }, ...lista.map(tarjetaTendencia)),
-    el('p', { className: 'suave chico', textContent: `Momios de las ${hora(T[0].captura)}; confírmalos en la casa. La ventaja es chica: pagan poco y también fallan.` })] : []));
+  const T = D.tendencias.filter(t => t.dia === dia && t.lista.length), lista = T.flatMap(t => t.lista);
+  $('tendencias').hidden = partido !== 'tendencias';
+  if ($('tendencias').hidden) return;
+  $('tendencias').replaceChildren(el('h2', { textContent: 'Tendencias para derechas', id: 'juego', tabIndex: -1 }), ...(lista.length ? [el('div', { className: 'tarjetas' }, ...lista.map(tarjetaTendencia)),
+    el('p', { className: 'suave chico', textContent: `Momios de las ${hora(T[0].captura)}; confírmalos en la casa. La ventaja es chica: pagan poco y también fallan.` })] : [el('p', { className: 'suave', textContent: 'Todavía no hay tendencias para este día.' })]));
 }
 function pintar() {
-  pintarAccesos();
+  pintarMenu();
   pintarTendencias();
   if (partido === 'redes') return pintarRedes();
   botones($('partidos'), [['todos', 'Todos los partidos'], ...delDia().map(p => [p.id, [logo(p.visita), logo(p.local), `${p.visita} en ${p.local} · ${hora(p.inicio)}`]])], partido, v => { partido = v; });
@@ -686,17 +682,17 @@ function pintar() {
   const vivos = delDia().filter(p => !empezo(p)), vivas = jugadas.filter(j => vivos.some(p => p.id === j.partido)), buenas = vivas.filter(j => j.r.estado === 'positivo').length;
   const n = (c, uno, varios) => `${c} ${c === 1 ? uno : varios}`;
   $('resumen').textContent = vivos.length && !vivas.length ? `${n(vivos.length, 'partido', 'partidos')}. Las jugadas salen cuando las casas publiquen las cuotas` : vivos.length ? `${n(vivos.length, 'partido', 'partidos')}, ${n(vivas.length, 'jugada revisada', 'jugadas revisadas')} y ${n(buenas, 'positiva', 'positivas')}` : cuantas(jugadas.filter(j => porId(j.partido).dia === dia)) || 'Ya empezaron todos los partidos';
-  botones($('dias'), DIAS.map(d => [d, [el('small', { textContent: mediodia(d).toLocaleDateString('es-MX', { weekday: 'short' }) }), el('strong', { textContent: String(mediodia(d).getDate()) }), el('small', { textContent: mediodia(d).toLocaleDateString('es-MX', { month: 'short' }) })]]), dia, v => { dia = v; partido = 'todos'; estado = 'todas'; history.replaceState(null, '', '#' + v); titular(); antiguedad(); });
+  botones($('dias'), DIAS.map(d => [d, [el('small', { textContent: mediodia(d).toLocaleDateString('es-MX', { weekday: 'short' }) }), el('strong', { textContent: String(mediodia(d).getDate()) }), el('small', { textContent: mediodia(d).toLocaleDateString('es-MX', { month: 'short' }) })]]), dia, v => { dia = v; estado = 'todas'; if (partido !== 'tendencias') { partido = 'todos'; history.replaceState(null, '', '#' + v); } titular(); antiguedad(); });
+  if (partido === 'banca' || partido === 'tendencias') return pintarSeccion();
   if (movil.matches) return pintarMovil();
   $('lista').before(cajaEstados);
-  for (const e of [$('cabecera'), $('dias'), $('partidos'), cajaEstados]) e.hidden = false;
-  cajaEstados.hidden = partido === 'banca' || !jugadas.some(j => delDia().some(p => p.id === j.partido));
-  const banca = partido === 'todos' || partido === 'banca' ? [el('section', { className: 'juego' }, el('header', {}, el('h2', { className: 'equipos' }, perrito(), el('span', { textContent: 'Nuestra banca' })), el('span', { className: 'suave', textContent: `${uni(B.total)} unidades` })), pintarBanca())] : [];
+  for (const e of [$('cabecera'), $('menu'), $('dias'), $('partidos'), cajaEstados]) e.hidden = false;
+  cajaEstados.hidden = !jugadas.some(j => delDia().some(p => p.id === j.partido));
   $('lista').replaceChildren(...delDia().filter(p => partido === 'todos' || p.id === partido).map(p => {
     const js = jugadas.filter(j => j.partido === p.id && pasa(j, estado));
     return el('section', { className: 'juego' }, el('header', {}, el('h2', { className: 'equipos' }, logo(p.visita), logo(p.local), el('span', { textContent: `${p.visitaNombre} en ${p.localNombre}` })), el('span', { className: 'suave', textContent: cuando(p) })),
       bajas(p), ...(js.length ? [el('div', { className: 'rejilla cabeza' }, ...['Jugador y línea', 'Últimos 10', 'Aciertos', 'Temporada', 'Probabilidad', 'Cuota', 'Valor', ''].map(t => el('span', { textContent: t }))), ...js.map(fila)] : [el('p', { className: 'suave nada', textContent: sinCuotas(p) ? pendiente(p) : 'Nada en este grupo.' })]));
-  }), ...banca);
+  }));
 }
 function antiguedad() {
   $('corte').className = 'suave';
@@ -730,7 +726,7 @@ document.fonts.ready.then(ajustarTitulo);
 // El partido abierto va en la dirección (#torwas): así funciona el botón Atrás del teléfono y se puede compartir.
 function leerDireccion() {
   const h = location.hash.slice(1), p = D.partidos.find(x => x.id === h);
-  partido = h === 'banca' || h === 'redes' || (p && DIAS.includes(p.dia)) ? h : 'todos';
+  partido = h === 'banca' || h === 'redes' || h === 'tendencias' || (p && DIAS.includes(p.dia)) ? h : 'todos';
   dia = p && DIAS.includes(p.dia) ? p.dia : DIAS.includes(h) ? h : dia || diaActual();
   titular();
 }
