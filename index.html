@@ -119,7 +119,8 @@
   .historia .seguir { padding: 8px 18px; border-radius: 999px; background: #0e0e0e; color: #fff; font-size: 20px; line-height: 24px; }
   .historia .cierre { margin-top: 28px; padding: 20px; border-radius: 30px; background: #0e0e0e; color: #fff; text-align: center; font-size: 22px; letter-spacing: 1px; }
   @media (max-width: 420px) { .historia .red { grid-template-columns: 72px minmax(0, 1fr); } .historia .red svg { width: 72px; height: 72px; } .historia .seguir { display: none; } }
-  .abre-banca { min-height: 66px; padding: 6px 24px; margin-left: 8px; background: var(--linea); color: #14181d; text-decoration: none; font-weight: 600; vertical-align: top; }
+  .dos-bancas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 440px; margin-top: 12px; } .dos-bancas > * { display: block; min-height: 68px; padding: 10px 16px; border: 1px solid var(--borde); border-radius: var(--r-caja); background: var(--panel); color: inherit; text-align: left; text-decoration: none; } .dos-bancas strong { display: block; font-size: 17px; font-weight: 600; line-height: 24px; } .dos-bancas small { display: block; font-size: 13px; line-height: 20px; color: var(--suave); }
+  #crear-banca { background: var(--linea); border-color: var(--linea); color: #14181d; } #crear-banca small { color: #14181d; }
   .mi-marca { font-family: Anton, sans-serif; font-size: 22px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
   body { padding-bottom: 72px; } /* Para que el sello de Netlify no tape el final. */
   @media (min-width: 861px) { #partidos { flex-wrap: wrap; } }
@@ -144,7 +145,10 @@
       <p id="resumen"></p>
       <p id="corte" class="suave"></p>
       <button id="redes" class="abre-redes" type="button"></button>
-      <a class="abre-redes abre-banca" href="mi-banca/">Mi Banca</a>
+      <div class="dos-bancas">
+        <button id="ver-banca" type="button"></button>
+        <a id="crear-banca" href="mi-banca/#crear"></a>
+      </div>
     </div>
     <div id="cartel"></div>
   </header>
@@ -626,7 +630,7 @@ function pintarMovil() {
       return el('button', { className: 'abrir', onclick: () => { location.hash = q.id; } }, el('span', { className: 'par' }, logo(q.visita), logo(q.local)),
         el('span', {}, el('strong', { textContent: `${q.visitaNombre.split(' ').pop()} en ${q.localNombre.split(' ').pop()}` }), el('span', { className: 'suave', textContent: cuando(q) })), el('span', { className: 'ico' }),
         el('span', { className: 'pie' }, el('span', { className: 'chico', textContent: (empezo(q) && cuantas(js)) || cuentas.join(' · ') || (sinCuotas(q) ? (diaConCuotas(q) ? 'Sin jugadas' : 'Cuotas pendientes') : 'Nada que convenga') }), el('span', { className: 'caras' }, ...js.filter(j => j.foto).slice(0, 5).map(foto))));
-    }), el('button', { className: 'abrir', onclick: () => { location.hash = 'banca'; } }, perrito(), el('span', {}, el('strong', { textContent: 'Nuestra banca' }), el('span', { className: 'suave', textContent: `${uni(B.total)} unidades · ${uni(B.enJuego)} en juego` })), el('span', { className: 'ico' })));
+    }));
     return;
   }
   const js = jugadas.filter(j => j.partido === p.id && pasa(j, estado));
@@ -637,9 +641,16 @@ function pintarMovil() {
 
 const cajaEstados = $('estados');
 const movil = matchMedia('(max-width: 860px)');
+function pintarAccesos() {
+  let mia = false; try { mia = !!localStorage.getItem('mi-banca'); } catch {}
+  const par = (t, n) => [el('strong', { textContent: t }), el('small', { textContent: n })];
+  $('ver-banca').replaceChildren(...par('Nuestra banca', `${uni(B.total)} unidades`)); $('ver-banca').onclick = () => { location.hash = 'banca'; };
+  $('crear-banca').replaceChildren(...par(mia ? 'Mi banca' : 'Crear banca', mia ? 'Ver mis apuestas' : 'Lleva la tuya')); $('crear-banca').href = mia ? 'mi-banca/' : 'mi-banca/#crear';
+}
 function pintar() {
+  pintarAccesos();
   if (partido === 'redes') return pintarRedes();
-  botones($('partidos'), [['todos', 'Todos los partidos'], ...delDia().map(p => [p.id, [logo(p.visita), logo(p.local), `${p.visita} en ${p.local} · ${hora(p.inicio)}`]]), ['banca', [perrito(), 'Nuestra banca']]], partido, v => { partido = v; });
+  botones($('partidos'), [['todos', 'Todos los partidos'], ...delDia().map(p => [p.id, [logo(p.visita), logo(p.local), `${p.visita} en ${p.local} · ${hora(p.inicio)}`]])], partido, v => { partido = v; });
   const cuenta = e => jugadas.filter(j => delDia().some(p => p.id === j.partido) && (partido === 'todos' || j.partido === partido) && pasa(j, e)).length;
   botones(cajaEstados, [['todas', 'Todas'], ['elegida', 'Elegidas'], ['positivo', 'Positivas'], ['fragil', 'Frágiles'], ['negativo', 'Sin ventaja']].map(([v, t]) => [v, `${t} (${cuenta(v)})`]), estado, v => { estado = v; });
   const vivos = delDia().filter(p => !empezo(p)), vivas = jugadas.filter(j => vivos.some(p => p.id === j.partido)), buenas = vivas.filter(j => j.r.estado === 'positivo').length;

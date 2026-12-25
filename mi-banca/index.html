@@ -276,14 +276,15 @@ const MONEDAS = { MXN: 'Peso mexicano', USD: 'Dólar', COP: 'Peso colombiano', A
 const mayus = s => s[0].toUpperCase() + s.slice(1), id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const nueva = (nombre = 'Mi banca', extra = {}) => ({ id: id(), nombre, modo: 'u', moneda: 'MXN', inicio: 100, unidad: 1, limite: 5, apuestas: [], ...extra });
 
-let S, feed = { jugadas: [], historial: [] }, mes = Banca.diaDe(Date.now()).slice(0, 7), diaElegido = null, enUnidades = false, danado = false, instalar = null;
+let S, feed = { jugadas: [], historial: [] }, mes = Banca.diaDe(Date.now()).slice(0, 7), diaElegido = null, enUnidades = false, danado = false, instalar = null, estrenando = false;
 function leer() {
   let t = null;
   try { t = localStorage.getItem(LLAVE); if (t) return Banca.validar(JSON.parse(t)); }
   catch (e) { console.warn(e); if (t) { danado = true; try { localStorage.setItem(LLAVE + '-danado', t); } catch {} } }
-  const b = nueva(); return { v: 1, activa: b.id, bancas: [b] };
+  estrenando = !danado; const b = nueva(); return { v: 1, activa: b.id, bancas: [b] };
 }
 function guardar() {
+  estrenando = false;
   try { localStorage.setItem(LLAVE, JSON.stringify(S)); return true; }
   catch { avisar('No se pudo guardar en este navegador. Descarga un respaldo.'); return false; }
 }
@@ -458,7 +459,7 @@ function hojaBanca(b) {
     e.preventDefault(); const c = Banca.monto(capital.value), l = Banca.monto(limite.value), u = modo === 'u' ? 1 : Banca.monto(unidad.value);
     if (!nombre.value.trim()) return mal(nombre, 'Ponle un nombre'); if (!c) return mal(capital, 'Escribe un capital mayor que cero'); if (!l || l > 100) return mal(limite, 'Escribe un número de 1 a 100'); if (!u) return mal(unidad, 'Escribe cuánto vale una unidad');
     const datos = { nombre: nombre.value.trim(), modo, moneda: moneda.value, inicio: c, limite: l, unidad: u };
-    if (b) Object.assign(b, datos); else { const x = nueva(datos.nombre, datos); S.bancas.push(x); S.activa = x.id; diaElegido = null; }
+    if (b) Object.assign(b, datos); else { const x = nueva(datos.nombre, datos); if (estrenando) S.bancas = []; S.bancas.push(x); S.activa = x.id; diaElegido = null; }
     guardar(); hoja.close(); pintar();
   };
   abrir(b ? 'Editar banca' : 'Nueva banca', f);
@@ -504,6 +505,8 @@ async function revisar() {
 }
 
 S = leer(); pintar();
+// Desde «Crear banca» en la página de jugadas: abre el formulario si todavía no hay ninguna.
+if (location.hash === '#crear') { history.replaceState(null, '', './'); if (estrenando) hojaBanca(); }
 $('agregar').onclick = hojaAgregar;
 hoja.addEventListener('close', pintar);
 const traerFeed = () => fetch('jugadas.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { feed = d; if (!hoja.open) pintar(); }).catch(e => console.warn('Sin jugadas', e));
